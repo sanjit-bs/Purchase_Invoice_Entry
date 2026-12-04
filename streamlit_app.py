@@ -49,12 +49,8 @@ COMPANY_LIST = [
 
 PRODUCT_CATEGORY_OPTIONS = [
     "Select Category",
-    "Paper",
-    "Board / Duplex",
-    "Adhesive / Gum",
-    "Ink / Chemical",
-    "Packaging / Carton",
-    "Printing Plate / Consumables",
+    "Goods",
+    "Service",
     "Others"
 ]
 
