@@ -385,7 +385,7 @@ def sort_sheet_by_invoice_date(sheet):
     # Write sorted rows back starting at Row 2 (preserving header in Row 1)
     sheet.update(range_name="A2", values=sorted_rows, value_input_option="USER_ENTERED")
 
-        if drive_link:
+    if drive_link:
             entry_timestamp = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
             purchase_sheet.append_row([
                 entry_data["inv_date"],
