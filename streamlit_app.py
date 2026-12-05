@@ -364,28 +364,7 @@ def execute_final_save(entry_data, scan_obj):
             entry_data["company_name"]
         )
 
-def sort_sheet_by_invoice_date(sheet):
-    """Sorts Purchase_Invoice_Log chronologically by Column A (Invoice Date DD/MM/YYYY)."""
-    all_rows = sheet.get_all_values()
-    if len(all_rows) <= 2:
-        return  # Nothing to sort if 0 or 1 data rows
-
-    headers = all_rows[0]
-    data_rows = all_rows[1:]
-
-    def parse_inv_date(row):
-        try:
-            return datetime.strptime(str(row[0]).strip(), "%d/%m/%Y")
-        except Exception:
-            return datetime.max
-
-    # Python's Timsort is stable: entries on the same Invoice Date stay in entry order
-    sorted_rows = sorted(data_rows, key=parse_inv_date)
-
-    # Write sorted rows back starting at Row 2 (preserving header in Row 1)
-    sheet.update(range_name="A2", values=sorted_rows, value_input_option="USER_ENTERED")
-
-    if drive_link:
+        if drive_link:
             entry_timestamp = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
             purchase_sheet.append_row([
                 entry_data["inv_date"],
@@ -405,13 +384,9 @@ def sort_sheet_by_invoice_date(sheet):
                 entry_data["inv_value"],
                 drive_link,
                 entry_data["remark"]
-            ], value_input_option="USER_ENTERED")
+            ])
 
-            # Keep Google Sheet strictly sorted chronologically by Invoice Date (Column A)
-            sort_sheet_by_invoice_date(purchase_sheet)
-
-            st.toast("✅ Purchase entry & scan logged in chronological order!")
-            
+            st.toast("✅ Purchase entry & scan logged successfully!")
             st.cache_data.clear()
             st.session_state.scanned_file_payload = None
             st.session_state.last_scanned_file_id = None
