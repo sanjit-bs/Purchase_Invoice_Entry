@@ -352,50 +352,58 @@ def upload_scan_to_drive_via_appscript(file_bytes, file_name, mime_type, company
     return None
 
 def execute_final_save(entry_data, scan_obj):
-    with st.spinner("Uploading Scan to Google Drive & Saving Entry..."):
+    with st.spinner("Uploading Scan & Saving Chronological Entry..."):
         clean_inv = entry_data["inv_number"].replace("/", "_")
         ext = scan_obj["name"].split(".")[-1] if "." in scan_obj["name"] else "png"
         file_name = f"Purchase_{clean_inv}.{ext}"
+        entry_timestamp = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
 
-        drive_link = upload_scan_to_drive_via_appscript(
-            scan_obj["bytes"],
-            file_name,
-            scan_obj["mime"],
-            entry_data["company_name"]
-        )
+        row_values = [
+            entry_data["inv_date"],
+            entry_timestamp,
+            entry_data["company_name"],
+            entry_data["inv_number"],
+            entry_data["product_name"],
+            entry_data["product_category"],
+            entry_data["hsn"],
+            entry_data["quantity"],
+            entry_data["rate"],
+            entry_data["unit"],
+            entry_data["taxable_value"],
+            f"{entry_data['gst_pct']}%",
+            entry_data["total_gst"],
+            entry_data["round_off"],
+            entry_data["inv_value"],
+            "",  # Placeholder for Scan Copy Link (filled by Apps Script at index 15)
+            entry_data["remark"]
+        ]
 
-        if drive_link:
-            entry_timestamp = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
-            purchase_sheet.append_row([
-                entry_data["inv_date"],
-                entry_timestamp,
-                entry_data["company_name"],
-                entry_data["inv_number"],
-                entry_data["product_name"],
-                entry_data["product_category"],
-                entry_data["hsn"],
-                entry_data["quantity"],
-                entry_data["rate"],
-                entry_data["unit"],
-                entry_data["taxable_value"],
-                f"{entry_data['gst_pct']}%",
-                entry_data["total_gst"],
-                entry_data["round_off"],
-                entry_data["inv_value"],
-                drive_link,
-                entry_data["remark"]
-            ])
+        payload = {
+            "action": "upload_and_log_purchase",
+            "company": entry_data["company_name"].strip(),
+            "fileName": file_name,
+            "mimeType": scan_obj["mime"],
+            "fileData": base64.b64encode(scan_obj["bytes"]).decode("utf-8"),
+            "rowData": row_values
+        }
 
-            st.toast("✅ Purchase entry & scan logged successfully!")
-            st.cache_data.clear()
-            st.session_state.scanned_file_payload = None
-            st.session_state.last_scanned_file_id = None
-            st.session_state.selected_drive_file = None
-            st.session_state.raw_ocr_text = ""
-            st.session_state.hsn_hold_state = None
-            st.session_state.form_key += 1
-            st.rerun()
-
+        try:
+            res = requests.post(WEB_APP_URL, json=payload, timeout=30)
+            res_json = res.json()
+            if res.status_code == 200 and res_json.get("status") == "success":
+                st.toast("✅ Purchase entry & scan logged in chronological order!")
+                st.cache_data.clear()
+                st.session_state.scanned_file_payload = None
+                st.session_state.last_scanned_file_id = None
+                st.session_state.raw_ocr_text = ""
+                st.session_state.hsn_hold_state = None
+                st.session_state.form_key += 1
+                st.rerun()
+            else:
+                st.error(f"Apps Script Error: {res_json.get('message', 'Unknown error')}")
+        except Exception as e:
+            st.error(f"Failed to connect to Apps Script: {e}")
+            
 # ======================================================
 # Session State Setup (Including Folder Navigation Stack)
 # ======================================================
