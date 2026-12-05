@@ -25,7 +25,7 @@ WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyOhnkbEa7JHQk49LAH1xg4PX
 SPREADSHEET_ID = "1PCJ3BWAj6Wz1N-55XpuWltvfvYd7KD1q194D3N7MzIg"
 WORKSHEET_NAME = "Purchase_Invoice_Log"
 
-# Paste the Root Folder ID from your father's Google Drive (shared with your Service Account email)
+# Root Folder ID from your father's Google Drive (shared with your Service Account email)
 SHARED_DRIVE_FOLDER_ID = "15JHQ9jS0EmlmqKnY943eVdUDwD26b1X5"
 
 SCOPES = [
@@ -326,31 +326,8 @@ def verify_company_hsn(df_history, company_name, product_name, entered_hsn):
     return False, ""
 
 # ======================================================
-# Apps Script Google Drive Upload & Save Helper
+# Apps Script Google Drive Upload & Chronological Save
 # ======================================================
-def upload_scan_to_drive_via_appscript(file_bytes, file_name, mime_type, company_name):
-    encoded_file = base64.b64encode(file_bytes).decode("utf-8")
-    payload = {
-        "action": "upload_purchase_invoice",
-        "company": company_name.strip(),
-        "fileName": file_name,
-        "mimeType": mime_type,
-        "fileData": encoded_file,
-    }
-    try:
-        response = requests.post(WEB_APP_URL, json=payload, timeout=30)
-        if response.status_code == 200:
-            res_json = response.json()
-            if res_json.get("status") == "success":
-                return res_json.get("link", "")
-            else:
-                st.error(f"Apps Script Error: {res_json.get('message', 'Unknown error')}")
-        else:
-            st.error(f"HTTP Error {response.status_code}: Could not reach Apps Script Endpoint.")
-    except Exception as e:
-        st.error(f"Failed to connect to Apps Script: {e}")
-    return None
-
 def execute_final_save(entry_data, scan_obj):
     with st.spinner("Uploading Scan & Saving Chronological Entry..."):
         clean_inv = entry_data["inv_number"].replace("/", "_")
@@ -395,6 +372,7 @@ def execute_final_save(entry_data, scan_obj):
                 st.cache_data.clear()
                 st.session_state.scanned_file_payload = None
                 st.session_state.last_scanned_file_id = None
+                st.session_state.selected_drive_file = None
                 st.session_state.raw_ocr_text = ""
                 st.session_state.hsn_hold_state = None
                 st.session_state.form_key += 1
@@ -403,7 +381,7 @@ def execute_final_save(entry_data, scan_obj):
                 st.error(f"Apps Script Error: {res_json.get('message', 'Unknown error')}")
         except Exception as e:
             st.error(f"Failed to connect to Apps Script: {e}")
-            
+
 # ======================================================
 # Session State Setup (Including Folder Navigation Stack)
 # ======================================================
@@ -476,7 +454,6 @@ with tab1:
                 breadcrumb = " / ".join([f["name"] for f in st.session_state.drive_folder_stack])
                 drive_web_url = f"https://drive.google.com/drive/folders/{current_folder['id']}"
 
-                # Top Action Bar: Breadcrumb + One-Click Open in Google Drive + Back + Refresh
                 nav_c1, nav_c2, nav_c3, nav_c4 = st.columns([3, 1.5, 1, 0.8])
                 with nav_c1:
                     st.markdown(f"**📂 Folder:** `{breadcrumb}`")
@@ -494,7 +471,6 @@ with tab1:
 
                 subfolders, drive_files = list_drive_folder_contents(current_folder["id"])
 
-                # One-Click Subfolder Grid
                 if subfolders:
                     st.caption("Click a subfolder to open it:")
                     sf_cols = st.columns(min(4, len(subfolders)))
@@ -504,7 +480,6 @@ with tab1:
                                 st.session_state.drive_folder_stack.append({"id": sf["id"], "name": sf["name"]})
                                 st.rerun()
 
-                # One-Click File Selection Grid
                 if not drive_files:
                     st.caption("No PDF or Image files directly inside this folder.")
                 else:
@@ -522,7 +497,6 @@ with tab1:
                                 st.session_state.selected_drive_file = df_item
                                 st.rerun()
 
-                # Process whichever Drive file was clicked
                 if st.session_state.selected_drive_file is not None:
                     chosen_meta = st.session_state.selected_drive_file
                     file_id = f"gd_{chosen_meta['id']}"
