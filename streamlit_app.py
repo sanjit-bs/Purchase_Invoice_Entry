@@ -14,7 +14,7 @@ import requests
 import streamlit as st
 
 # ======================================================
-# Page & Layout Configuration
+# Page & Layout Configurations
 # ======================================================
 st.set_page_config(page_title="Purchased Invoice Entry", page_icon="🧾", layout="wide")
 
